@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
+import { COST_FIELD_NAMES, formatMoney, formatQuantity, hasCosts, lineTotals, sumCosts } from '../components/costs.js'
 import { AuthContext } from '../auth/authContext.js'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import { percentComplete } from './bomFields.js'
@@ -282,9 +283,19 @@ function dateInputValue(value) {
   return match ? match[0] : ''
 }
 
+// RAMP-166: garments on the production PO, once the server has it (RAMP-165)
+const PO_QUANTITY_FIELD = { name: 'production_po_quantity', label: 'Production PO quantity (garments)', type: 'number', integer: true }
+
+function projectFields(project) {
+  if (!('production_po_quantity' in project)) return PROJECT_FIELDS
+  const at = PROJECT_FIELDS.findIndex((f) => f.name === 'po_no') + 1
+  return [...PROJECT_FIELDS.slice(0, at), PO_QUANTITY_FIELD, ...PROJECT_FIELDS.slice(at)]
+}
+
 function ProjectDetailsForm({ project, onCancel, onSaved }) {
   const values = { ...project, project_date: dateInputValue(project.project_date) }
-  const missing = PROJECT_FIELDS.filter((f) => isBlank(values[f.name])).map((f) => f.name)
+  const fields = projectFields(project)
+  const missing = fields.filter((f) => isBlank(values[f.name])).map((f) => f.name)
 
   async function save(changes) {
     const data = await api(`/projects/${encodeURIComponent(project.id)}`, { method: 'PATCH', body: changes })
@@ -297,7 +308,7 @@ function ProjectDetailsForm({ project, onCancel, onSaved }) {
     <EditForm
       label="Edit project details"
       idPrefix={`project-${project.id}`}
-      fields={PROJECT_FIELDS}
+      fields={fields}
       values={values}
       missing={missing}
       onSave={save}
@@ -369,6 +380,10 @@ function ProjectSummary({ project, sketches, emptyMessage, onSaved }) {
     ['Designer', project.designer, 'designer'],
     ['Style #', project.style_no, 'style_no'],
     ['PO #', project.po_no, 'po_no'],
+    // RAMP-166: only once the server has it
+    ...('production_po_quantity' in project
+      ? [['Production PO', isBlank(project.production_po_quantity) ? null : `${formatQuantity(project.production_po_quantity)} garments`, 'production_po_quantity']]
+      : []),
     ['Weight', project.weight, 'weight'],
   ]
 
@@ -425,6 +440,37 @@ function ProjectSummary({ project, sketches, emptyMessage, onSaved }) {
       <div className="summary-sketches">
                <h2 className="eyebrow">Sketches &amp; images{sketches.length > 0 && ` · ${sketches.length}`}</h2>
         <ImageGallery images={sketches} emptyMessage={emptyMessage} />
+      </div>
+    </section>
+  )
+}
+
+// RAMP-166: the material cost for the colorway being viewed, at the top of the BOM
+function CostSummary({ project, colorways, selected }) {
+  const po = project.production_po_quantity
+  const { total, missing, priced } = sumCosts(selected.materials, project)
+  const ownPo = selected.materials.filter((m) => !isBlank(m.production_po_quantity)).length
+  const noPo = isBlank(po) && ownPo === 0
+  return (
+    <section className="panel cost-summary" aria-label="Material cost">
+      <div>
+        <div className="eyebrow">Material cost{colorways.length > 1 ? ` · ${selected.name}` : ''}</div>
+        <div className="stat-value">{noPo || priced === 0 ? <span className="muted-dash">—</span> : formatMoney(total)}</div>
+      </div>
+      <div className="cost-summary-notes">
+        {noPo ? (
+          <p>Add the <strong>production PO quantity</strong> in the project details to see totals.</p>
+        ) : (
+          <p>
+            {isBlank(po) ? 'Using each line\'s own PO quantity.' : `For ${formatQuantity(po)} garments.`}
+            {!isBlank(po) && ownPo > 0 && ` ${ownPo === 1 ? 'One line uses' : `${ownPo} lines use`} its own PO quantity.`}
+          </p>
+        )}
+        {!noPo && missing > 0 && (
+          <p className="muted">
+            {priced} of {selected.materials.length} lines priced. {missing === 1 ? 'One line needs' : `${missing} lines need`} a yield per garment, cost per unit or PO quantity.
+          </p>
+        )}
       </div>
     </section>
   )
@@ -530,7 +576,34 @@ function SourcingStatus({ value }) {
   return <span className={`badge sourcing-badge sourcing-${info.tone}`}>{info.label}</span>
 }
 
-function BomRow({ m, vendors, sourcing, today, onEdit, editDisabled }) {
+// RAMP-166: a line's cost per unit, total required (yield x PO quantity) and total cost
+function CostCells({ m, project }) {
+  const { required, total, needs, po, ownPo } = lineTotals(m, project)
+  const why = needs.length ? `Needs ${needs.join(' and ')}` : undefined
+  return (
+    <>
+      <td className="mono nowrap-cell">
+        {isBlank(m.cost_per_unit)
+          ? <span className="muted-dash">—</span>
+          : <>{formatMoney(m.cost_per_unit)}{m.uom ? <span className="per-unit"> / {m.uom}</span> : null}</>}
+      </td>
+      <td className="mono nowrap-cell" title={required === null ? why : undefined}>
+        {required === null ? <span className="muted-dash">—</span> : formatQuantity(required, m.uom)}
+        {/* The inputs, since yield per garment isn't one of the other columns */}
+        {required !== null && (
+          <div className="cost-inputs">
+            {formatQuantity(m.material_yield, m.uom)} × {formatQuantity(po)}{ownPo ? ' (this line)' : ''}
+          </div>
+        )}
+      </td>
+      <td className="mono nowrap-cell cost-total" title={total === null ? why : undefined}>
+        {total === null ? <span className="muted-dash">—</span> : formatMoney(total)}
+      </td>
+    </>
+  )
+}
+
+function BomRow({ m, vendors, sourcing, costs, project, today, onEdit, editDisabled }) {
   const { projectId } = useParams()
   const gaps = missingFields(m)
   const isOpen = gaps.length > 0
@@ -592,6 +665,7 @@ function BomRow({ m, vendors, sourcing, today, onEdit, editDisabled }) {
         )}
         {ownSource('quantity')}
       </td>
+      {costs && <CostCells m={m} project={project} />}
       {sourcing && (
         <>
           <td>{isBlank(m.supplied_by) ? <span className="muted-dash">—</span> : m.supplied_by}</td>
@@ -633,7 +707,19 @@ function bomFieldsWithVendor(vendors) {
   return [...BOM_FIELDS.slice(0, at), vendorField, ...BOM_FIELDS.slice(at)]
 }
 
-function BomEditRow({ m, vendors, sourcing, columns, onCancel, onSaved }) {
+// RAMP-166: the planning fields go right after Yield and Unit in the BOM line form
+const COST_FIELDS = [
+  { name: 'material_yield', label: 'Yield per garment', type: 'number' },
+  { name: 'cost_per_unit', label: 'Cost per unit ($)', type: 'number' },
+  { name: 'production_po_quantity', label: 'PO quantity for this line (optional)', type: 'number', integer: true },
+]
+
+function withCostField(fields) {
+  const at = fields.findIndex((f) => f.name === 'uom') + 1
+  return [...fields.slice(0, at), ...COST_FIELDS, ...fields.slice(at)]
+}
+
+function BomEditRow({ m, vendors, sourcing, costs, columns, onCancel, onSaved }) {
   async function save(changes) {
     const data = await api(`/materials/${encodeURIComponent(m.id)}`, { method: 'PATCH', body: changes })
     const saved = data.material ?? { ...m, ...changes }
@@ -642,6 +728,7 @@ function BomEditRow({ m, vendors, sourcing, columns, onCancel, onSaved }) {
     const typed = { ...changes }
     for (const f of SOURCING_FIELDS) delete typed[f.name]
     delete typed.vendor_id
+    for (const name of COST_FIELD_NAMES) delete typed[name]
     onSaved({ ...saved, fields: markEnteredByHand(m.fields, typed) })
   }
 
@@ -651,7 +738,7 @@ function BomEditRow({ m, vendors, sourcing, columns, onCancel, onSaved }) {
         <EditForm
           label={`Edit ${m.name || 'line'}`}
           idPrefix={`edit-${m.id}`}
- fields={sourcing ? [...bomFieldsWithVendor(vendors), ...SOURCING_FIELDS] : bomFieldsWithVendor(vendors)}
+          fields={[...(costs ? withCostField(bomFieldsWithVendor(vendors)) : bomFieldsWithVendor(vendors)), ...(sourcing ? SOURCING_FIELDS : [])]}
           values={m}
           missing={missingKeys(m)}
           onSave={save}
@@ -662,7 +749,7 @@ function BomEditRow({ m, vendors, sourcing, columns, onCancel, onSaved }) {
   )
 }
 
-function BomTab({ colorways, vendors, onMaterialSaved }) {
+function BomTab({ project, colorways, vendors, onMaterialSaved }) {
   const [selectedId, setSelectedId] = useState(colorways[0]?.id)
   const [openOnly, setOpenOnly] = useState(false)
   const [editingId, setEditingId] = useState(null)
@@ -676,7 +763,9 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
   // RAMP-142: sourcing columns once the server sends sourcing details (RAMP-141)
   const sourcing = hasSourcing(colorways)
   const today = localToday()
-  const columns = sourcing ? 12 : 9
+  // RAMP-166: cost columns once the server sends cost fields (RAMP-165)
+  const costs = hasCosts(project, colorways)
+  const columns = 9 + (sourcing ? 3 : 0) + (costs ? 3 : 0)
 
   return (
     <>
@@ -693,6 +782,7 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
         </button>
       </div>
 
+      {costs && <CostSummary project={project} colorways={colorways} selected={selected} />}
       <StatCards lines={lines} />
       <NeedsAttention
         lines={lines}
@@ -719,6 +809,13 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
                   <th scope="col">Size / width</th>
                   <th scope="col">Responsible</th>
                   <th scope="col">Yield</th>
+                  {costs && (
+                    <>
+                      <th scope="col">Cost / unit</th>
+                      <th scope="col">Total required</th>
+                      <th scope="col">Total cost</th>
+                    </>
+                  )}
                   {sourcing && (
                     <>
                       <th scope="col">Supplied by</th>
@@ -746,6 +843,7 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
                         m={m}
                         vendors={vendors}
                         sourcing={sourcing}
+                        costs={costs}
                         columns={columns}
                         onCancel={() => setEditingId(null)}
                         onSaved={(updated) => {
@@ -754,7 +852,7 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
                         }}
                       />
                     ) : (
-                      <BomRow key={m.id} m={m} vendors={vendors} sourcing={sourcing} today={today} onEdit={() => setEditingId(m.id)} editDisabled={editingId !== null} />
+                      <BomRow key={m.id} m={m} vendors={vendors} sourcing={sourcing} costs={costs} project={project} today={today} onEdit={() => setEditingId(m.id)} editDisabled={editingId !== null} />
                     )
                   )}
                 </tbody>
@@ -1032,7 +1130,7 @@ function ProjectView({ projectId }) {
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tab-panel">
-        {tab === 'bom' && <BomTab colorways={colorways} vendors={vendorInfo} onMaterialSaved={handleMaterialSaved} />}
+        {tab === 'bom' && <BomTab project={project} colorways={colorways} vendors={vendorInfo} onMaterialSaved={handleMaterialSaved} />}
         {tab === 'files' && <FilesTab files={files} projectId={project.id ?? projectId} onUploaded={() => setReloads((n) => n + 1)} canDelete={isAdmin} onDelete={(file) => setConfirm({ type: 'file', file })} />}
         {tab === 'tasks' && taskState.available && (
           <TaskList
