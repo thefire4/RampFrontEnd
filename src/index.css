@@ -499,3 +499,26 @@ a.source-tag:hover { color: var(--accent); text-decoration-style: solid; }
 .nowrap { white-space: nowrap; }
 .old-value { color: var(--muted); text-decoration: line-through; }
 .result-count { margin: 4px 0; }
+
+/* Material status (RAMP-163): each row's color, always with the status written in words */
+.bom-toolbar-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.status-filter { flex: 0 1 230px; }
+.status-filter select { height: 44px; }
+.bom-table .row-status-incomplete td { background: #fdf0f0; }
+.bom-table .row-status-transit td { background: #fdf5d3; }
+.bom-table .row-status-received td { background: #e9f5ec; }
+.status-label { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.status-badge { width: fit-content; }
+.status-detail { font-size: 12px; color: var(--ink-soft); }
+.status-badge.status-incomplete { background: #fbeaea; border-color: #e3a5a5; color: #8a1c1c; }
+.status-badge.status-sourcing { background: #fff; border-color: #bdbdb6; color: #3a3a36; }
+.status-badge.status-customer { background: #fff; border-color: #a9b6e6; color: #1f3fbf; }
+.status-badge.status-transit { background: #fdf0bf; border-color: #dcbc4a; color: #6b5200; }
+.status-badge.status-received { background: #dff0e3; border-color: #9fcfab; color: #1d5e2c; }
+.status-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.status-key { display: flex; align-items: center; gap: 6px; }
+.status-swatch { width: 14px; height: 14px; flex: none; border: 1px solid #bdbdb6; border-radius: 3px; background: #fff; }
+.status-incomplete .status-swatch { background: #fdf0f0; border-color: #e3a5a5; }
+.status-transit .status-swatch { background: #fdf5d3; border-color: #dcbc4a; }
+.status-received .status-swatch { background: #e9f5ec; border-color: #9fcfab; }
+.status-count { color: var(--muted); }

@@ -87,7 +87,8 @@ function check(fields, form, initial, creating) {
 }
 
 export default function EditForm({
-  label, idPrefix, fields, values, missing = [], onSave, onCancel, className = '', creating = false, saveLabel = 'Save',
+    label, idPrefix, fields, values, missing = [], onSave, onCancel, className = '', creating = false, saveLabel = 'Save',
+  extraActions = [],
 }) {
   const [initial] = useState(() =>
     Object.fromEntries(fields.map(({ name }) => [name, toFormValue(values[name])]))
@@ -122,9 +123,10 @@ export default function EditForm({
     }
   }
 
-  async function handleSubmit(e) {
+    async function handleSubmit(e, extra = null) {
     e.preventDefault()
-    const { changes, errors: found } = check(fields, form, initial, creating)
+    const { changes: typed, errors: found } = check(fields, form, initial, creating)
+    const changes = extra ? { ...typed, ...extra } : typed
 
     setServerError('')
     setErrors(found)
@@ -238,6 +240,17 @@ export default function EditForm({
         <button type="submit" className="primary-button" disabled={saving}>
           {saving ? 'Saving…' : saveLabel}
         </button>
+                {extraActions.map((action) => (
+          <button
+            key={action.label}
+            type="button"
+            className="secondary-button"
+            onClick={(e) => handleSubmit(e, action.changes)}
+            disabled={saving}
+          >
+            {action.label}
+          </button>
+        ))}
         <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
