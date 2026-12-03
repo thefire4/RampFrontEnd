@@ -522,3 +522,5 @@ a.source-tag:hover { color: var(--accent); text-decoration-style: solid; }
 .status-transit .status-swatch { background: #fdf5d3; border-color: #dcbc4a; }
 .status-received .status-swatch { background: #e9f5ec; border-color: #9fcfab; }
 .status-count { color: var(--muted); }
+
+.category-filter button { min-height: 36px; padding: 0 12px; font-size: 13px; }
