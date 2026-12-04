@@ -19,6 +19,10 @@ const FIELD_LABELS = {
   required_arrival: 'Required arrival',
   sourcing_status: 'Sourcing status',
   approvals_needed: 'Approvals needed',
+  // Follow-ups are logged here too (RAMP-171/172)
+  asked_to: 'Who was asked',
+  question: 'What was asked',
+  reply: 'Reply',
 }
 export const ACTION_LABELS = { created: 'Added', updated: 'Changed', deleted: 'Removed' }
 export const ACTION_BADGES = { created: 'badge-ok', updated: 'stage-in-progress', deleted: 'badge-missing' }

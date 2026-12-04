@@ -154,3 +154,29 @@ test('shows not found on 404', async () => {
   renderPage()
   expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
 })
+// RAMP-172: follow-up changes share the project history
+test('follow-up changes read as follow-ups, and empty changes are left out', async () => {
+  api.mockImplementation(async (path) => {
+    if (path.endsWith('/history')) {
+      return { history: [
+        { id: 3, entity_type: 'follow_up', entity_id: 9, field_name: 'reply', action: 'updated', old_value: null, new_value: 'Tracking 1Z999', username: 'emi', changed_at: '2026-12-02T10:00:00' },
+        { id: 2, entity_type: 'follow_up', entity_id: 9, field_name: 'reply', action: 'created', old_value: null, new_value: null, username: 'emi', changed_at: '2026-12-02T09:00:00' },
+        { id: 1, entity_type: 'follow_up', entity_id: 9, field_name: 'asked_to', action: 'created', old_value: null, new_value: 'Mia Chen (YKK)', username: 'emi', changed_at: '2026-12-02T09:00:00' },
+      ] }
+    }
+    return { project: { id: 7, name: 'Zip Jacket' }, colorways: [] }
+  })
+  render(
+    <MemoryRouter initialEntries={['/projects/7/activity']}>
+      <Routes><Route path="/projects/:projectId/activity" element={<ActivityLog />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const table = await screen.findByRole('region', { name: 'Changes' })
+  const rows = within(table).getAllByRole('row').slice(1)
+  expect(rows).toHaveLength(2)
+  expect(rows[0]).toHaveTextContent('Follow-up')
+  expect(rows[0]).toHaveTextContent('Reply')
+  expect(rows[0]).not.toHaveTextContent('Removed line')
+  expect(rows[1]).toHaveTextContent('Who was asked')
+})

@@ -543,3 +543,27 @@ a.source-tag:hover { color: var(--accent); text-decoration-style: solid; }
 /* Long project names (real tech pack file names) mustn't make a filter dropdown wider than the screen */
 .filter-bar .field { min-width: 0; }
 .filter-bar select { width: 100%; max-width: 100%; text-overflow: ellipsis; }
+/* Follow-ups (RAMP-172) */
+.follow-ups-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.follow-ups-toolbar .muted { flex: 1 1 260px; font-size: 13px; }
+.follow-ups-toolbar .primary-button { margin-top: 0; padding: 0 18px; }
+.follow-up-form { padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--rail); }
+.follow-up-form h3 { margin: 0 0 8px; font-size: 15px; }
+.follow-up-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.follow-up { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; background: var(--panel); }
+.follow-up-waiting { border-left-color: #d9a43a; }
+.follow-up-replied { border-left-color: #4f9a62; }
+.follow-up-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 13px; }
+.follow-up-who { color: var(--ink-soft); overflow-wrap: anywhere; }
+.follow-up-question { margin: 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.follow-up-reply { padding: 8px 10px; border-radius: 6px; background: #f1f7f2; font-size: 14px; }
+.follow-up-reply p { margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+.follow-up-label { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+.follow-up-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.follow-up-reminder { color: var(--ink-soft); }
+.badge-waiting { background: #fdf3e1; border-color: #e6c27a; color: #7a4d00; }
+/* A task's Follow-ups and Log follow-up buttons, and its history row (RAMP-172) */
+.task-actions .small-button + .small-button { margin-left: 6px; }
+.task-waiting { color: #7a4d00; }
+.task-due { color: #8a1c1c; font-weight: 600; }
+.task-follow-ups-row td { background: var(--rail); }

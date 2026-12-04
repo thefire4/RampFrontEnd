@@ -13,7 +13,9 @@ const LATEST = 100
 async function loadProjectHistory(project) {
   const id = encodeURIComponent(project.id)
   const [detail, log] = await Promise.all([api(`/projects/${id}`), api(`/projects/${id}/history`)])
-  return { lines: lineNamesFrom(detail), history: log.history ?? [] }
+  // Skip entries where nothing actually changed (e.g. a new follow-up's empty reply)
+  const blank = (v) => v === null || v === undefined || v === ''
+  return { lines: lineNamesFrom(detail), history: (log.history ?? []).filter((e) => !(blank(e.old_value) && blank(e.new_value))) }
 }
 
 export default function RecentActivity() {
@@ -100,7 +102,10 @@ export default function RecentActivity() {
                       </td>
                       <td>{userLabel(entry)}</td>
                       <td>
-                        {entry.line ? (
+                        {entry.entity_type === 'follow_up' ? (
+                          // RAMP-172: follow-up changes share the project history
+                          <span className="badge badge-waiting">Follow-up</span>
+                        ) : entry.line ? (
                           <>
                             <Link to={`/projects/${entry.project.id}/parts/${entry.entity_id}`}>{entry.line.name}</Link>
                             {entry.line.colorway && <div className="row-subtitle">{entry.line.colorway}</div>}

@@ -20,6 +20,8 @@ function Breadcrumb({ project, projectId }) {
 }
 
 function LineCell({ entry, projectId, lineNames }) {
+  // RAMP-172: follow-up changes are in the same history but aren't about a BOM line
+  if (entry.entity_type === 'follow_up') return <span className="badge badge-waiting">Follow-up</span>
   const line = lineNames.get(entry.entity_id)
   if (!line) return <span className="muted">Removed line</span>
   return (
@@ -50,7 +52,9 @@ function ActivityLogView({ projectId }) {
           for (const m of c.materials ?? []) names.set(m.id, { name: m.name || 'Unnamed line', colorway: c.name })
         }
         setLineNames(names)
-        setHistory(log.history ?? [])
+        // Skip entries where nothing actually changed (e.g. a new follow-up's empty reply)
+        const blank = (v) => v === null || v === undefined || v === ''
+        setHistory((log.history ?? []).filter((e) => !(blank(e.old_value) && blank(e.new_value))))
       })
       .catch((err) => {
         if (!cancelled) setError(err)
