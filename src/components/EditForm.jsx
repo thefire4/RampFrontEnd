@@ -5,7 +5,8 @@ import { useEffect, useRef, useState } from 'react'
 // - Checks the input before saving and shows each problem next to its field
 // - Sends only the fields that changed; a cleared field is sent as null
 //
-// fields: [{ name, label, type?, maxLength?, required?, options? }]
+// fields: [{ name, label, type?, maxLength?, required?, options?, integer? }]
+//   integer (number only): whole numbers only, e.g. a garment count
 //   type: 'text' (default) | 'number' | 'date' | 'email' | 'tel' | 'textarea' | 'select'
 //   options (select only): [{ value, label }]; values are numbers or strings, '' means none (sent as null)
 //   suggestions (text only): values offered as you type; any other text is fine too
@@ -35,7 +36,7 @@ function check(fields, form, initial, creating) {
   const changes = {}
   const errors = {}
 
-  for (const { name, label, type, maxLength, required, options } of fields) {
+  for (const { name, label, type, maxLength, required, options, integer } of fields) {
     const value = form[name].trim()
     if (creating && required && value === '') {
       errors[name] = `${label} is required.`
@@ -66,6 +67,7 @@ function check(fields, form, initial, creating) {
     if (type === 'number') {
       const number = Number(value)
       if (!Number.isFinite(number) || number < 0) errors[name] = `${label} must be a number of 0 or more.`
+      else if (integer && !Number.isInteger(number)) errors[name] = `${label} must be a whole number.`
       else changes[name] = number
       continue
     }
@@ -87,7 +89,8 @@ function check(fields, form, initial, creating) {
 }
 
 export default function EditForm({
-  label, idPrefix, fields, values, missing = [], onSave, onCancel, className = '', creating = false, saveLabel = 'Save',
+    label, idPrefix, fields, values, missing = [], onSave, onCancel, className = '', creating = false, saveLabel = 'Save',
+  extraActions = [],
 }) {
   const [initial] = useState(() =>
     Object.fromEntries(fields.map(({ name }) => [name, toFormValue(values[name])]))
@@ -122,9 +125,10 @@ export default function EditForm({
     }
   }
 
-  async function handleSubmit(e) {
+    async function handleSubmit(e, extra = null) {
     e.preventDefault()
-    const { changes, errors: found } = check(fields, form, initial, creating)
+    const { changes: typed, errors: found } = check(fields, form, initial, creating)
+    const changes = extra ? { ...typed, ...extra } : typed
 
     setServerError('')
     setErrors(found)
@@ -169,7 +173,7 @@ export default function EditForm({
       )}
 
       <div className="edit-grid">
-        {fields.map(({ name, label: fieldLabel, type, maxLength, required, options, suggestions }) => {
+        {fields.map(({ name, label: fieldLabel, type, maxLength, required, options, suggestions, integer }) => {
           const id = `${idPrefix}-${name}`
           const isMissing = missingSet.has(name)
           const error = errors[name]
@@ -204,7 +208,7 @@ export default function EditForm({
               <input
                 {...shared}
                 type={inputType}
-                step={type === 'number' ? 'any' : undefined}
+                step={type === 'number' ? (integer ? 1 : 'any') : undefined}
                 min={type === 'number' ? 0 : undefined}
                 maxLength={type === 'number' || type === 'date' ? undefined : maxLength}
                 autoComplete={type === 'email' ? 'email' : type === 'tel' ? 'tel' : suggestions ? 'off' : undefined}
@@ -240,6 +244,17 @@ export default function EditForm({
         <button type="submit" className="primary-button" disabled={saving}>
           {saving ? 'Saving…' : saveLabel}
         </button>
+                {extraActions.map((action) => (
+          <button
+            key={action.label}
+            type="button"
+            className="secondary-button"
+            onClick={(e) => handleSubmit(e, action.changes)}
+            disabled={saving}
+          >
+            {action.label}
+          </button>
+        ))}
         <button type="button" className="secondary-button" onClick={onCancel} disabled={saving}>
           Cancel
         </button>
