@@ -112,3 +112,37 @@ test('a full-size image that fails to load shows a placeholder, and the next one
   await userEvent.click(within(viewer()).getByRole('button', { name: 'Next image' }))
   expect(shownImage()).toHaveAttribute('src', '/api/files/2')
 })
+
+// Long galleries start as a preview and expand in place
+const many = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, file_name: `sketch_${i + 1}.png`, url: `/api/files/${i + 1}` }))
+
+test('a long gallery shows a preview with a "+N more" tile', () => {
+  render(<ImageGallery images={many} />)
+
+  const grid = screen.getByRole('list', { name: 'Sketches and images' })
+  expect(within(grid).getAllByRole('listitem')).toHaveLength(4) // three images and the "+5 more" tile
+  expect(screen.getByRole('button', { name: 'Show all 8 images' })).toHaveTextContent('+5 more')
+  expect(screen.queryByRole('img', { name: 'sketch_4.png' })).not.toBeInTheDocument()
+})
+
+test('"+N more" expands every image in place, and "Show fewer" collapses it again', async () => {
+  render(<ImageGallery images={many} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Show all 8 images' }))
+
+  const grid = screen.getByRole('list', { name: 'Sketches and images' })
+  expect(within(grid).getAllByRole('listitem')).toHaveLength(8)
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument() // no viewer, no new page
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Open sketch_4.png full size' })).toHaveFocus())
+
+  await userEvent.click(screen.getByRole('button', { name: 'Show fewer' }))
+  expect(within(screen.getByRole('list', { name: 'Sketches and images' })).getAllByRole('listitem')).toHaveLength(4)
+})
+
+test('the viewer still moves through every image from the preview', async () => {
+  render(<ImageGallery images={many} />)
+  await userEvent.click(screen.getByRole('button', { name: 'Open sketch_3.png full size' }))
+
+  expect(viewer()).toHaveAccessibleName('sketch_3.png (3 of 8)')
+  await userEvent.click(within(viewer()).getByRole('button', { name: 'Next image' }))
+  expect(shownImage()).toHaveAccessibleName('sketch_4.png')
+})

@@ -567,3 +567,25 @@ a.source-tag:hover { color: var(--accent); text-decoration-style: solid; }
 .task-waiting { color: #7a4d00; }
 .task-due { color: #8a1c1c; font-weight: 600; }
 .task-follow-ups-row td { background: var(--rail); }
+
+/* BOM fits the screen without side-scrolling: project page uses the full width, columns wrap instead */
+.page:has(.bom-table) { max-width: none; }
+.bom-table th { white-space: normal; }
+.bom-table th, .bom-table td { padding: 8px 8px; }
+.bom-table .wrap-cell { min-width: 0; }
+.bom-table .nowrap-cell { white-space: normal; }
+.bom-table td { overflow-wrap: anywhere; }
+
+/* Sketch preview: first image large, two small, then "+N more" expands the full grid in place */
+.sketch-grid.is-preview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.sketch-grid.is-preview li:first-child { grid-column: 1 / -1; }
+.sketch-grid.is-preview li:first-child img,
+.sketch-grid.is-preview li:first-child .image-fallback { aspect-ratio: 4 / 3; }
+.sketch-grid.is-preview li:not(:first-child) .thumb span { display: none; }
+.sketch-more {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; cursor: pointer;
+  background: var(--ground); border: 1.5px dashed #a3a39c; border-radius: 6px;
+  color: var(--ink); font: inherit; font-size: 15px; font-weight: 600;
+}
+.sketch-more:hover { background: #ecece7; border-color: var(--ink-soft); }
+.sketch-less { align-self: flex-start; }

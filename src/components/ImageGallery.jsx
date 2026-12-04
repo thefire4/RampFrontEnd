@@ -86,9 +86,16 @@ function ImageViewer({ images, index, onChange, onClose }) {
   )
 }
 
+// With many images, the gallery starts as a preview: the first one large, two small, and a "+N more" tile
+// that expands the full grid in place. Short galleries always show everything.
+const PREVIEW_COUNT = 3
+const PREVIEW_ABOVE = 4
+
 export default function ImageGallery({ images, emptyMessage = 'No sketches or images uploaded yet' }) {
   const [openIndex, setOpenIndex] = useState(null)
+  const [expanded, setExpanded] = useState(false)
   const thumbRefs = useRef([])
+  const moreRef = useRef(null)
 
   function close() {
     const last = openIndex
@@ -97,20 +104,37 @@ export default function ImageGallery({ images, emptyMessage = 'No sketches or im
     requestAnimationFrame(() => thumbRefs.current[last]?.focus())
   }
 
+  function expand() {
+    setExpanded(true)
+    // Keyboard users land on the first image that just appeared
+    requestAnimationFrame(() => thumbRefs.current[PREVIEW_COUNT]?.focus())
+  }
+
+  function collapse() {
+    setExpanded(false)
+    requestAnimationFrame(() => moreRef.current?.focus())
+  }
+
   if (images.length === 0) {
     return <div className="sketch-placeholder">{emptyMessage}</div>
   }
 
+  const canCollapse = images.length > PREVIEW_ABOVE
+  const preview = canCollapse && !expanded
+  const shown = preview ? images.slice(0, PREVIEW_COUNT) : images
+  const hidden = images.length - PREVIEW_COUNT
+
   return (
     <>
-      <ul className="sketch-grid" aria-label="Sketches and images">
-        {images.map((image, i) => (
+      <ul className={`sketch-grid${preview ? ' is-preview' : ''}`} aria-label="Sketches and images">
+        {shown.map((image, i) => (
           <li key={image.id}>
             <button
               ref={(el) => { thumbRefs.current[i] = el }}
               type="button"
               className="thumb"
               onClick={() => setOpenIndex(i)}
+              title={image.file_name}
               aria-label={`Open ${image.file_name}${tabLabel(image) ? ` from the ${tabLabel(image)}` : ''} full size`}
             >
               <SafeImage image={image} loading="lazy" />
@@ -119,7 +143,27 @@ export default function ImageGallery({ images, emptyMessage = 'No sketches or im
             </button>
           </li>
         ))}
+        {preview && (
+          <li>
+            <button
+              ref={moreRef}
+              type="button"
+              className="sketch-more"
+              onClick={expand}
+              aria-expanded={false}
+              aria-label={`Show all ${images.length} images`}
+            >
+              +{hidden} more
+            </button>
+          </li>
+        )}
       </ul>
+
+      {canCollapse && expanded && (
+        <button type="button" className="link-like sketch-less" onClick={collapse} aria-expanded={true}>
+          Show fewer
+        </button>
+      )}
 
       {openIndex !== null && (
         <ImageViewer images={images} index={openIndex} onChange={setOpenIndex} onClose={close} />
