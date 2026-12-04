@@ -6,8 +6,9 @@ const navItems = [
   { to: '/projects', label: 'Projects' },
   { to: '/vendors', label: 'Vendors' },
   { to: '/tasks', label: 'Tasks & follow-ups' },
-  { to: '/shipments', label: 'Shipments' },
-  { to: '/inventory', label: 'Inventory' },
+  // RAMP-169: planned sections, labelled so nobody expects them to work yet
+  { to: '/shipments', label: 'Shipments', planned: true },
+  { to: '/inventory', label: 'Inventory', planned: true },
   { to: '/activity', label: 'Activity log' },
 ]
 
@@ -17,6 +18,14 @@ export default function Layout() {
   const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
   const [loggingOut, setLoggingOut] = useState(false)
+  // RAMP-169: the header search opens the projects list filtered by what was typed
+  const [query, setQuery] = useState('')
+
+  function handleSearch(e) {
+    e.preventDefault()
+    const q = query.trim()
+    navigate(q ? `/projects?q=${encodeURIComponent(q)}` : '/projects')
+  }
 
   async function handleLogout() {
     setLoggingOut(true)
@@ -36,10 +45,16 @@ export default function Layout() {
         <Link to="/projects" className="brand">RAMP CORE OS</Link>
         <span className="version">v0.1</span>
 
-        <div className="header-search">
-          <label htmlFor="global-search" className="visually-hidden">Search</label>
-          <input id="global-search" type="search" placeholder="Search styles, POs, vendors" />
-        </div>
+        <form className="header-search" role="search" aria-label="Search projects" onSubmit={handleSearch}>
+          <label htmlFor="global-search" className="visually-hidden">Search projects</label>
+          <input
+            id="global-search"
+            type="search"
+            placeholder="Search projects by name, style, PO or customer"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </form>
 
         <div className="header-account">
           <span className="header-user">{user.username}</span>
@@ -59,6 +74,7 @@ export default function Layout() {
               className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
             >
               {item.label}
+              {item.planned && <span className="nav-tag">Planned</span>}
             </NavLink>
           ))}
         </nav>
