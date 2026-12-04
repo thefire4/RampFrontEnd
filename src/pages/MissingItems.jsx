@@ -9,7 +9,7 @@ import { useVendors, vendorsById } from '../components/vendors.js'
 const COLUMNS = [
   { label: 'Material', fields: ['material'] },
   { label: 'Supplier', fields: ['supplier'] },
-  { label: 'Responsible', fields: ['supplier_contact'] },
+  { label: 'Supplier contact', fields: ['supplier_contact'] },
   { label: 'Color', fields: ['color'] },
   { label: 'Placement', fields: ['location'] },
   { label: 'Size / width', fields: ['material_size'] },

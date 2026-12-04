@@ -26,7 +26,7 @@ The screenshots use the sample tech pack *DW11038 Snowcrest Shirt Jacket*. Your 
 
 ## 1. Log in
 
-Go to **https://ramp-front-end-xi.vercel.app** and sign in with your **username** (not your email) and password. If you don't have an account yet, ask an admin to add you.
+Go to **https://ramp-front-end-xi.vercel.app** and sign in with your **username** (not your email) and password. If you don't have an account yet, ask an admin to add you. There is no public sign-up: only Martin and other admins can create accounts, on the **Users** page, so customer tech packs stay private to the Better Team USA team.
 
 ![The sign-in screen](images/login.png)
 
@@ -91,7 +91,7 @@ The header shows:
 
 ## 5. BOM completeness and missing items
 
-A BOM line is **complete** when it has a material, supplier, responsible party, placement, size / width, unit and yield. Further down the page, the completeness panel counts complete lines across every colorway:
+A BOM line is **complete** when it has a material, supplier, supplier contact, placement, size / width, unit and yield. Further down the page, the completeness panel counts complete lines across every colorway:
 
 ![BOM completeness: 12 complete, 14 missing info, 26 total lines](images/completeness.png)
 
@@ -122,7 +122,7 @@ A line with no category shows under **Uncategorized**. To set or change a line's
 Above the table:
 
 - **Lines covered** and **Missing info** count the selected colorway's lines.
-- **Needs attention** lists every line that's missing something, with what's missing and who is responsible. Each line has its own **Edit** button.
+- **Needs attention** lists every line that's missing something, with what's missing and the supplier contact to follow up with. Each line has its own **Edit** button.
 
 ## 7. Row colors: each material's status
 
@@ -134,7 +134,7 @@ Each BOM row is colored by the material's status. The legend above the table exp
 | --- | --- | --- | --- |
 | **Incomplete** | Red row | Required info is missing | Any required field is blank. A **Missing *n*** tag shows how many. |
 | **BTU Sourcing** | White row, grey label | Complete, and BTU is sourcing it | Every required field is filled in |
-| **Awaiting customer** | White row, blue label | Complete, and the customer is supplying it | **Supplied by** is set to *Customer* |
+| **Awaiting customer** | Light gray row | Complete, and the customer is supplying it | **Responsible party** is set to *Customer* |
 | **In Transit** | Yellow row | It has shipped | A **Tracking number** is entered (shown under the line) |
 | **Received** | Green row | It's at the warehouse | Someone clicked **Mark received** (the date is shown under the line) |
 
@@ -157,7 +157,11 @@ Fill in the highlighted fields and click **Save**. The line updates straight awa
 - The completeness numbers and the project's progress go up.
 - The line's task closes by itself ([section 12](#12-tasks)).
 
-The same form is where you set the **Category**, **Vendor**, cost fields, **Supplied by**, **Required arrival at BTU**, **Sourcing status**, **Approvals needed** and **Tracking number**. **Cancel** closes the form without saving.
+The same form is where you set the **Category**, **Vendor**, cost fields, **Responsible party** (*Customer* or *BTU*), **Required arrival at BTU**, **Sourcing status**, **Approvals needed** and **Tracking number**. **Cancel** closes the form without saving.
+
+### Add a line the upload missed
+
+If a material isn't in the BOM at all, for example because the tech pack listed it somewhere the upload couldn't read, click **Add line** above the BOM. It's added to the colorway you're viewing. Only a **Description** is needed to save it; anything you leave blank is flagged as missing, like any other line.
 
 ## 9. Vendors
 
@@ -228,7 +232,7 @@ When you change the project's PO quantity, every line that uses it updates strai
 
 Use the line's Edit form as the material moves:
 
-1. **Customer supplying it?** Set **Supplied by** to *Customer*. The row shows **Awaiting customer**.
+1. **Customer supplying it?** Set **Responsible party** to *Customer*. The row shows **Awaiting customer**.
 2. **Shipped?** Enter the **Tracking number** and click **Save**. The row turns yellow (**In Transit**) and shows the tracking number.
 3. **Arrived?** Click **Mark received**. It saves anything else you typed in the form too. The row turns green (**Received**) with today's date.
 

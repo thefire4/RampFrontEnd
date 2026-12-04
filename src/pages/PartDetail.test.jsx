@@ -48,7 +48,7 @@ test('shows every field of the part', async () => {
   expect(screen.getByText('Colorway: Navy')).toBeInTheDocument()
 
   expect(field('Material')).toHaveTextContent('Coil zip')
-  expect(field('Responsible')).toHaveTextContent('Jane')
+  expect(field('Supplier contact')).toHaveTextContent('Jane')
   expect(field('Color')).toHaveTextContent('Black')
   expect(field('Placement')).toHaveTextContent('Center front')
   expect(field('Size / width')).toHaveTextContent('5')

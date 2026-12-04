@@ -247,7 +247,7 @@ test('uses the same missing-info rule as the backend', async () => {
   const attention = await screen.findByRole('region', { name: /Needs attention/ })
   expect(within(attention).getByText(/No yield entered/)).toBeInTheDocument()
   expect(within(attention).getByText(/No unit entered/)).toBeInTheDocument()
-  expect(within(attention).getByText(/No responsible or placement entered/)).toBeInTheDocument()
+  expect(within(attention).getByText(/No supplier contact or placement entered/)).toBeInTheDocument()
   expect(screen.getByText('3 lines missing info')).toBeInTheDocument()
   expect(screen.getByText('1 / 4')).toBeInTheDocument()
 })

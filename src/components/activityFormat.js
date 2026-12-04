@@ -5,7 +5,7 @@ const FIELD_LABELS = {
   name: 'Description',
   material: 'Material',
   supplier: 'Supplier',
-  supplier_contact: 'Responsible',
+  supplier_contact: 'Supplier contact',
   color: 'Color',
   quantity: 'Yield',
   uom: 'Unit',
@@ -15,7 +15,7 @@ const FIELD_LABELS = {
   notes: 'Notes',
   // Added in Sprint 4 (vendors and sourcing details)
   vendor_id: 'Vendor',
-  supplied_by: 'Supplied by',
+  supplied_by: 'Responsible party',
   required_arrival: 'Required arrival',
   sourcing_status: 'Sourcing status',
   approvals_needed: 'Approvals needed',

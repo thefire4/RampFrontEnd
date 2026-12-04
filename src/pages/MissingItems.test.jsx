@@ -78,7 +78,7 @@ test('highlights exactly the missing fields on each line', async () => {
 
   const snapRow = rowFor('Snap')
   expect(snapRow.querySelectorAll('td.cell-missing')).toHaveLength(3)
-  expect(within(snapRow).getByText('responsible, color, yield')).toBeInTheDocument()
+  expect(within(snapRow).getByText('supplier contact, color, yield')).toBeInTheDocument()
   // Filled-in fields are not highlighted
   expect(within(snapRow).getByText('YKK').closest('td')).not.toHaveClass('cell-missing')
 })

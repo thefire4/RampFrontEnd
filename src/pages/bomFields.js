@@ -3,7 +3,7 @@ export const PART_FIELDS = [
   ['name', 'Description'],
   ['material', 'Material'],
   ['supplier', 'Supplier'],
-  ['supplier_contact', 'Responsible'],
+  ['supplier_contact', 'Supplier contact'],
   ['color', 'Color'],
   ['quantity', 'Yield'],
   ['uom', 'Unit'],

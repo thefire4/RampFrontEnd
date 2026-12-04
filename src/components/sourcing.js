@@ -1,12 +1,13 @@
 // Sourcing details on each BOM line (RAMP-142), matching Enmanuel's backend (RAMP-140/141).
 // Fields on every BOM line, also accepted by PATCH /api/materials/:id:
-//   supplied_by:      free text, e.g. 'Customer', 'BTU', 'Factory A' (null when not set)
+//   supplied_by:      the responsible party: 'Customer' | 'BTU' | null (not set yet)
 //   required_arrival: 'YYYY-MM-DD' | null   (required arrival date at BTU)
 //   sourcing_status:  'awaiting' | 'delayed' | 'in stock' | null
 //   approvals_needed: free text, e.g. 'Lab dip and test report' (null when none)
 
-// Suggested in the Supplied by field; any other text is fine too
-export const SUPPLIED_BY_SUGGESTIONS = ['Customer', 'BTU']
+// Who is responsible for getting each material: the customer supplies it, or BTU sources it
+export const RESPONSIBLE_PARTIES = ['Customer', 'BTU']
+const RESPONSIBLE_OPTIONS = [{ value: '', label: 'Not set' }, ...RESPONSIBLE_PARTIES.map((p) => ({ value: p, label: p }))]
 
 // `tone` picks the badge color; the name is always shown as text too
 export const SOURCING_STATUSES = [
@@ -17,11 +18,20 @@ export const SOURCING_STATUSES = [
 
 // The Edit form's sourcing fields; '' in the status dropdown means not set yet
 export const SOURCING_FIELDS = [
-  { name: 'supplied_by', label: 'Supplied by', maxLength: 255, suggestions: SUPPLIED_BY_SUGGESTIONS },
+  { name: 'supplied_by', label: 'Responsible party', type: 'select', options: RESPONSIBLE_OPTIONS },
   { name: 'required_arrival', label: 'Required arrival at BTU', type: 'date' },
   { name: 'sourcing_status', label: 'Sourcing status', type: 'select', options: [{ value: '', label: 'Not set' }, ...SOURCING_STATUSES] },
   { name: 'approvals_needed', label: 'Approvals needed', type: 'textarea', maxLength: 1000 },
 ]
+
+// The sourcing fields for one line. A line saved before the dropdown existed may hold other text
+// (e.g. 'Factory A'); it stays listed so the form shows it, until someone picks Customer or BTU.
+export function sourcingFieldsFor(line) {
+  const current = String(line?.supplied_by ?? '').trim()
+  if (current === '' || RESPONSIBLE_PARTIES.includes(current)) return SOURCING_FIELDS
+  const options = [...RESPONSIBLE_OPTIONS, { value: current, label: `${current} (choose Customer or BTU)` }]
+  return SOURCING_FIELDS.map((f) => (f.name === 'supplied_by' ? { ...f, options } : f))
+}
 
 // A known status, or the raw value shown plainly, so an unexpected value never breaks the page
 export function statusInfo(value) {

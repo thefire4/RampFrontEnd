@@ -41,7 +41,7 @@ test('the BOM shows who supplies each line, when it must arrive and its status',
   renderPage()
   const bom = await screen.findByRole('region', { name: 'BOM lines for Black' })
 
-  for (const header of ['Supplied by', 'Required arrival', 'Status']) {
+  for (const header of ['Responsible party', 'Required arrival', 'Status']) {
     expect(within(bom).getByRole('columnheader', { name: header })).toBeInTheDocument()
   }
   const row = rowFor('Shell')
@@ -51,7 +51,7 @@ test('the BOM shows who supplies each line, when it must arrive and its status',
   expect(within(row).getByText('Awaiting')).toHaveClass('sourcing-badge', 'sourcing-awaiting')
   expect(row).toHaveTextContent('Approvals: Lab dip')
 
-  // Supplied by is free text
+  // A value saved before the Customer/BTU dropdown still shows as it was
   expect(rowFor('Lining')).toHaveTextContent('Factory A')
   expect(within(rowFor('Lining')).getByText('In stock')).toHaveClass('sourcing-in-stock')
   expect(rowFor('Zipper')).toHaveTextContent('Not set')
@@ -73,10 +73,10 @@ test('sourcing details can be edited in the BOM line form', async () => {
 
   await userEvent.click(await screen.findByRole('button', { name: 'Edit Zipper' }))
   const form = screen.getByRole('form', { name: 'Edit Zipper' })
-  const suppliedBy = within(form).getByLabelText('Supplied by')
-  // Customer and BTU are suggested, but any supplier can be typed
-  expect([...document.getElementById(suppliedBy.getAttribute('list')).options].map((o) => o.value)).toEqual(['Customer', 'BTU'])
-  await userEvent.type(suppliedBy, 'Factory B')
+  const responsible = within(form).getByLabelText('Responsible party')
+  // Martin's rule: the customer supplies it, or BTU sources it
+  expect([...responsible.options].map((o) => o.textContent)).toEqual(['Not set', 'Customer', 'BTU'])
+  await userEvent.selectOptions(responsible, 'BTU')
   await userEvent.type(within(form).getByLabelText('Required arrival at BTU'), '2026-12-01')
   await userEvent.selectOptions(within(form).getByLabelText('Sourcing status'), 'Delayed')
   await userEvent.type(within(form).getByLabelText('Approvals needed'), 'Lab dip and test report')
@@ -85,7 +85,7 @@ test('sourcing details can be edited in the BOM line form', async () => {
   expect(api).toHaveBeenCalledWith('/materials/3', {
     method: 'PATCH',
     body: {
-      supplied_by: 'Factory B',
+      supplied_by: 'BTU',
       required_arrival: '2026-12-01',
       sourcing_status: 'delayed',
       approvals_needed: 'Lab dip and test report',
@@ -105,7 +105,7 @@ test('sourcing details can be cleared', async () => {
   expect(within(form).getByLabelText('Sourcing status')).toHaveValue('awaiting')
   expect(within(form).getByLabelText('Approvals needed')).toHaveValue('Lab dip')
 
-  await userEvent.clear(within(form).getByLabelText('Supplied by'))
+  await userEvent.selectOptions(within(form).getByLabelText('Responsible party'), 'Not set')
   await userEvent.selectOptions(within(form).getByLabelText('Sourcing status'), 'Not set')
   await userEvent.clear(within(form).getByLabelText('Approvals needed'))
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
@@ -114,6 +114,20 @@ test('sourcing details can be cleared', async () => {
     method: 'PATCH',
     body: { supplied_by: null, sourcing_status: null, approvals_needed: null },
   })
+})
+
+test('an older free-text value stays in the dropdown until Customer or BTU is chosen', async () => {
+  renderPage([shell, lining, zipper], (path, options) => ({ material: { ...lining, ...options.body } }))
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit Lining' }))
+  const form = screen.getByRole('form', { name: 'Edit Lining' })
+  const responsible = within(form).getByLabelText('Responsible party')
+  expect(responsible).toHaveValue('Factory A')
+  expect(within(responsible).getByRole('option', { name: 'Factory A (choose Customer or BTU)' })).toBeInTheDocument()
+
+  await userEvent.selectOptions(responsible, 'Customer')
+  await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
+  expect(api).toHaveBeenCalledWith('/materials/2', { method: 'PATCH', body: { supplied_by: 'Customer' } })
 })
 
 test('unexpected sourcing values never break the page', async () => {
@@ -132,7 +146,7 @@ test('before the server sends sourcing details, nothing about sourcing shows', a
   renderPage([base, { ...base, id: 2, name: 'Lining' }])
   const bom = await screen.findByRole('region', { name: 'BOM lines for Black' })
 
-  expect(within(bom).queryByRole('columnheader', { name: 'Supplied by' })).not.toBeInTheDocument()
+  expect(within(bom).queryByRole('columnheader', { name: 'Responsible party' })).not.toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Edit Shell' }))
   expect(screen.queryByLabelText('Sourcing status')).not.toBeInTheDocument()
 })

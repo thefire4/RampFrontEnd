@@ -8,7 +8,7 @@ import { percentComplete } from './bomFields.js'
 import EditForm from '../components/EditForm.jsx'
 import ImageGallery from '../components/ImageGallery.jsx'
 import {
-  approvalsText, hasSourcing, isLate, localToday, SOURCING_FIELDS, statusInfo,
+  approvalsText, hasSourcing, isLate, localToday, SOURCING_FIELDS, sourcingFieldsFor, statusInfo,
 } from '../components/sourcing.js'
 import TaskList from '../components/TaskList.jsx'
 import FollowUpsPanel, { FollowUpItem } from '../components/FollowUpsPanel.jsx'
@@ -44,7 +44,7 @@ const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']
 const REQUIRED_BOM_FIELDS = [
   ['material', 'material'],
   ['supplier', 'supplier'],
-  ['supplier_contact', 'responsible'],
+  ['supplier_contact', 'supplier contact'],
   ['location', 'placement'],
   ['material_size', 'size / width'],
   ['color', 'color'],
@@ -64,7 +64,7 @@ const BOM_FIELDS = [
   { name: 'location', label: 'Placement', maxLength: 1000 },
   { name: 'material_size', label: 'Size / width', maxLength: 50 },
   { name: 'article_no', label: 'Article #', maxLength: 100 },
-  { name: 'supplier_contact', label: 'Responsible', maxLength: 255 },
+  { name: 'supplier_contact', label: 'Supplier contact', maxLength: 255 },
   { name: 'notes', label: 'Notes', maxLength: 1000 },
 ].map((f) => ({ ...f, required: REQUIRED_BOM_KEYS.has(f.name) }))
 
@@ -523,7 +523,7 @@ function NeedsAttention({ lines, colorwayName, vendors, onEdit, editDisabled }) 
               <div className="muted">No {joinList(missingFields(m))} entered.</div>
             </div>
             <div className="attention-owner">
-              Responsible: <strong>{isBlank(m.supplier_contact) ? '[Unassigned]' : m.supplier_contact}</strong>
+              Supplier contact: <strong>{isBlank(m.supplier_contact) ? '[Unassigned]' : m.supplier_contact}</strong>
               {vendors.byId.has(m.vendor_id) && (
                 <div className="attention-vendor">
                   Vendor: <VendorContact vendor={vendors.byId.get(m.vendor_id)} />
@@ -767,11 +767,16 @@ function withCategoryField(fields) {
   return [...fields.slice(0, at), CATEGORY_FIELD, ...fields.slice(at)]
 }
 
+// The BOM line form: vendor dropdown, then Category after Description, then cost fields after Unit
+function lineFormFields(vendors, categories, costs) {
+  let fields = bomFieldsWithVendor(vendors)
+  if (categories) fields = withCategoryField(fields)
+  if (costs) fields = withCostField(fields)
+  return fields
+}
+
 function BomEditRow({ m, vendors, sourcing, costs, status, categories, columns, onCancel, onSaved }) {
-  // Vendor dropdown, then Category after Description, then cost fields after Unit
-  let formFields = bomFieldsWithVendor(vendors)
-  if (categories) formFields = withCategoryField(formFields)
-  if (costs) formFields = withCostField(formFields)
+  const formFields = lineFormFields(vendors, categories, costs)
 
   async function save(changes) {
     const data = await api(`/materials/${encodeURIComponent(m.id)}`, { method: 'PATCH', body: changes })
@@ -794,7 +799,7 @@ function BomEditRow({ m, vendors, sourcing, costs, status, categories, columns, 
           idPrefix={`edit-${m.id}`}
           fields={[
             ...formFields,
-            ...(sourcing ? SOURCING_FIELDS : []),
+            ...(sourcing ? sourcingFieldsFor(m) : []),
             ...(status ? STATUS_FIELDS : []),
           ]}
           // RAMP-163: one click to mark the line received (or undo it), saving anything typed to it
@@ -808,6 +813,39 @@ function BomEditRow({ m, vendors, sourcing, costs, status, categories, columns, 
         />
       </td>
     </tr>
+  )
+}
+
+// A BOM line the parser missed, typed in by hand. Only a description is needed to save it;
+// anything left blank is flagged as missing like any other line.
+function AddLineForm({ projectId, colorway, vendors, sourcing, costs, categories, onCancel, onAdded }) {
+  const fields = [
+    ...lineFormFields(vendors, categories, costs).map((f) => ({ ...f, required: f.name === 'name' })),
+    ...(sourcing ? SOURCING_FIELDS.filter((f) => f.name === 'supplied_by') : []),
+  ]
+
+  async function save(changes) {
+    const data = await api(`/projects/${encodeURIComponent(projectId)}/bom-lines`, {
+      method: 'POST',
+      body: { colorway_id: colorway.id, ...changes },
+    })
+    onAdded(data.material ?? { id: Date.now(), ...changes })
+  }
+
+  return (
+    <section className="panel" aria-label={`Add a BOM line to ${colorway.name}`}>
+      <h2>Add a line to {colorway.name}</h2>
+      <EditForm
+        label={`Add a BOM line to ${colorway.name}`}
+        idPrefix={`add-${colorway.id}`}
+        fields={fields}
+        values={{}}
+        creating
+        saveLabel="Add line"
+        onSave={save}
+        onCancel={onCancel}
+      />
+    </section>
   )
 }
 
@@ -828,8 +866,9 @@ function CategoryFilter({ counts, total, value, onChange }) {
   )
 }
 
-function BomTab({ project, colorways, vendors, onMaterialSaved }) {
+function BomTab({ project, colorways, vendors, onMaterialSaved, onMaterialAdded }) {
   const [selectedId, setSelectedId] = useState(colorways[0]?.id)
+  const [adding, setAdding] = useState(false)
   const [openOnly, setOpenOnly] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [statusFilter, setStatusFilter] = useState('')
@@ -864,7 +903,7 @@ function BomTab({ project, colorways, vendors, onMaterialSaved }) {
       <div className="bom-toolbar">
         <div className="segmented" role="group" aria-label="Colorway">
           {colorways.map((c) => (
-            <button key={c.id} type="button" aria-pressed={c.id === selected.id} onClick={() => { setSelectedId(c.id); setEditingId(null) }}>
+            <button key={c.id} type="button" aria-pressed={c.id === selected.id} onClick={() => { setSelectedId(c.id); setEditingId(null); setAdding(false) }}>
               {c.name} · {c.materials.length}
             </button>
           ))}
@@ -884,8 +923,29 @@ function BomTab({ project, colorways, vendors, onMaterialSaved }) {
           <button type="button" className="secondary-button" aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)}>
             {openOnly ? 'Show all lines' : 'Show only open lines'}
           </button>
+          <button
+            type="button"
+            className="primary-button add-line-button"
+            onClick={() => { setAdding(true); setEditingId(null) }}
+            disabled={adding || editingId !== null}
+          >
+            Add line
+          </button>
         </div>
       </div>
+
+      {adding && (
+        <AddLineForm
+          projectId={project.id}
+          colorway={selected}
+          vendors={vendors}
+          sourcing={sourcing}
+          costs={costs}
+          categories={categories}
+          onCancel={() => setAdding(false)}
+          onAdded={(line) => { onMaterialAdded(selected.id, line); setAdding(false) }}
+        />
+      )}
 
       {costs && <CostSummary project={project} colorways={colorways} selected={selected} />}
       {categories && (
@@ -925,7 +985,7 @@ function BomTab({ project, colorways, vendors, onMaterialSaved }) {
                   <th scope="col">Color</th>
                   <th scope="col">Placement</th>
                   <th scope="col">Size / width</th>
-                  <th scope="col">Responsible</th>
+                  <th scope="col">Supplier contact</th>
                   <th scope="col">Yield</th>
                   {costs && (
                     <>
@@ -936,7 +996,7 @@ function BomTab({ project, colorways, vendors, onMaterialSaved }) {
                   )}
                   {sourcing && (
                     <>
-                      <th scope="col">Supplied by</th>
+                      <th scope="col">Responsible party</th>
                       <th scope="col">Required arrival</th>
                       <th scope="col">Status</th>
                     </>
@@ -1159,6 +1219,15 @@ function ProjectView({ projectId }) {
     }))
   }
 
+  // A line typed in by hand joins its colorway; tasks reload since a new line can open one
+  function handleMaterialAdded(colorwayId, added) {
+    setTaskReloads((n) => n + 1)
+    setData((prev) => ({
+      ...prev,
+      colorways: prev.colorways.map((c) => (c.id !== colorwayId ? c : { ...c, materials: [...c.materials, added] })),
+    }))
+  }
+
   function handleProjectSaved(updated) {
     setData((prev) => ({ ...prev, project: { ...prev.project, ...updated } }))
   }
@@ -1286,7 +1355,7 @@ function ProjectView({ projectId }) {
 
       <Tabs tabs={tabs} active={tab} onChange={setTab} />
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="tab-panel">
-        {tab === 'bom' && <BomTab project={project} colorways={colorways} vendors={vendorInfo} onMaterialSaved={handleMaterialSaved} />}
+        {tab === 'bom' && <BomTab project={project} colorways={colorways} vendors={vendorInfo} onMaterialSaved={handleMaterialSaved} onMaterialAdded={handleMaterialAdded} />}
         {tab === 'files' && <FilesTab files={files} projectId={project.id ?? projectId} onUploaded={() => setReloads((n) => n + 1)} canDelete={isAdmin} onDelete={(file) => setConfirm({ type: 'file', file })} />}
         {tab === 'tasks' && taskState.available && (
           <TaskList

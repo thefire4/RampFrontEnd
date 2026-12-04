@@ -59,7 +59,7 @@ test('overview counts update as soon as a missing field is saved', async () => {
 
   await userEvent.click(screen.getByRole('button', { name: 'Edit Zipper' }))
   const form = screen.getByRole('form', { name: 'Edit Zipper' })
-  await userEvent.type(within(form).getByLabelText(/Supplier/), 'YKK')
+  await userEvent.type(within(form).getByLabelText(/^Supplier$/), 'YKK')
   await userEvent.click(within(form).getByRole('button', { name: 'Save' }))
 
   expect(await within(overview).findByText('100% complete')).toBeInTheDocument()
