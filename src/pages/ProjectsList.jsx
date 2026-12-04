@@ -140,23 +140,25 @@ function ProjectFilters({ projects, filters, onChange, onClear, active, showArch
 export default function ProjectsList() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
   // RAMP-148: the API leaves archived projects out unless asked for them
   const showArchived = searchParams.get('archived') === '1'
 
+  // What was loaded, and whether it included archived projects. Until it matches the toggle the
+  // list is loading. (Set only when a load finishes, not at the start of the effect: RAMP-169 lint fix.)
+  const [loaded, setLoaded] = useState({ archived: null, projects: [], error: '' })
+  const loading = loaded.archived !== showArchived
+  const projects = loading ? [] : loaded.projects
+  const error = loading ? '' : loaded.error
+
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
-    setError('')
     Promise.all([api('/projects'), showArchived ? api('/projects?archived=true') : null])
       .then(([active, archived]) => {
-        if (!cancelled) setProjects([...active.projects, ...(archived?.projects ?? [])])
+        if (!cancelled) {
+          setLoaded({ archived: showArchived, projects: [...active.projects, ...(archived?.projects ?? [])], error: '' })
+        }
       })
-      .catch((err) => { if (!cancelled) setError(err.message) })
-      .finally(() => { if (!cancelled) setLoading(false) })
+      .catch((err) => { if (!cancelled) setLoaded({ archived: showArchived, projects: [], error: err.message }) })
     return () => { cancelled = true }
   }, [showArchived])
 

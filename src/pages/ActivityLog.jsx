@@ -1,53 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api.js'
+import { ActionBadge, Value } from '../components/ActivityCells.jsx'
+import { fieldLabel, formatTime, userLabel } from '../components/activityFormat.js'
 
 // RAMP-154: a project's change history, from GET /api/projects/:id/history
 // (newest first; one entry per changed field).
-
-const FIELD_LABELS = {
-  name: 'Description',
-  material: 'Material',
-  supplier: 'Supplier',
-  supplier_contact: 'Responsible',
-  color: 'Color',
-  quantity: 'Yield',
-  uom: 'Unit',
-  location: 'Placement',
-  material_size: 'Size / width',
-  article_no: 'Article #',
-  notes: 'Notes',
-}
-const ACTION_LABELS = { created: 'Added', updated: 'Changed', deleted: 'Removed' }
-const ACTION_BADGES = { created: 'badge-ok', updated: 'stage-in-progress', deleted: 'badge-missing' }
-const UNKNOWN_USER = 'Unknown user'
-
-function fieldLabel(field) {
-  return FIELD_LABELS[field] || field || '—'
-}
-
-function userLabel(entry) {
-  return entry.username || UNKNOWN_USER
-}
-
-function formatTime(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString(undefined, {
-    year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-  })
-}
-
-function Value({ value }) {
-  if (value === null || value === undefined || value === '') return <span className="muted-dash">—</span>
-  return value
-}
-
-function ActionBadge({ action }) {
-  if (!ACTION_LABELS[action]) return null
-  return <span className={`badge ${ACTION_BADGES[action]}`}>{ACTION_LABELS[action]}</span>
-}
 
 function Breadcrumb({ project, projectId }) {
   return (
