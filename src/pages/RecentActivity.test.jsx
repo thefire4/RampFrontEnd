@@ -85,3 +85,23 @@ test('still shows the other projects if one fails to load', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load activity for one project. The rest are shown.")
   expect(rows()).toHaveLength(2)
 })
+
+test('follow-up changes read as follow-ups, and empty changes are left out', async () => {
+  api.mockImplementation(async (path) => {
+    if (path === '/projects') return { projects: [projects[0]] }
+    if (path.endsWith('/history')) {
+      return { history: [
+        { id: 2, entity_type: 'follow_up', entity_id: 9, field_name: 'reply', action: 'created', old_value: null, new_value: null, username: 'emi', changed_at: '2026-12-02T09:00:00' },
+        { id: 1, entity_type: 'follow_up', entity_id: 9, field_name: 'asked_to', action: 'created', old_value: null, new_value: 'Mia Chen (YKK)', username: 'emi', changed_at: '2026-12-02T09:00:00' },
+      ] }
+    }
+    return { project: {}, colorways: [] }
+  })
+  renderPage()
+  await screen.findByRole('region', { name: 'Recent changes' })
+
+  expect(rows()).toHaveLength(1)
+  expect(rows()[0]).toHaveTextContent('Follow-up')
+  expect(rows()[0]).toHaveTextContent('Who was asked')
+  expect(rows()[0]).not.toHaveTextContent('Removed line')
+})

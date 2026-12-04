@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -79,4 +79,38 @@ test('shows not-found for an unknown vendor', async () => {
     </MemoryRouter>
   )
   expect(await screen.findByRole('heading', { name: 'Vendor not found' })).toBeInTheDocument()
+})
+
+// RAMP-172: follow-ups sent to this vendor, across projects
+test('lists the follow-ups sent to this vendor, from every project', async () => {
+  const followUps = {
+    1: [{ id: 1, asked_to: 'Mia Chen (YKK)', question: 'Snap: which finish?', reply: 'AN4', created_at: '2026-11-30T10:00:00' }],
+    2: [
+      { id: 2, asked_to: 'YKK', question: 'Zipper: lead time?', reply: null, created_at: '2026-12-01T10:00:00' },
+      { id: 3, asked_to: 'Sam Lee (Duckworth)', question: 'Care label?', reply: null, created_at: '2026-12-02T10:00:00' },
+    ],
+  }
+  api.mockImplementation(async (path) => {
+    if (path === '/projects') return { projects: [{ id: 1, name: 'Snowcrest' }, { id: 2, name: 'Zip Jacket' }] }
+    const m = /^\/projects\/(\d+)\/follow-ups$/.exec(path)
+    if (m) return { follow_ups: followUps[m[1]] }
+    if (path.endsWith('/bom-lines')) return { vendor_id: 1, bom_lines: [] }
+    return { vendor: ykk }
+  })
+  render(
+    <MemoryRouter initialEntries={['/vendors/1']}>
+      <Routes><Route path="/vendors/:vendorId" element={<VendorDetail />} /></Routes>
+    </MemoryRouter>
+  )
+
+  const section = await screen.findByRole('region', { name: 'Follow-ups with YKK' })
+  await waitFor(() => expect(within(section).getAllByRole('listitem')).toHaveLength(2))
+  const [first, second] = within(section).getAllByRole('listitem')
+  // Newest first; the Duckworth one isn't about this vendor
+  expect(first).toHaveTextContent('Zip Jacket')
+  expect(first).toHaveTextContent('Waiting for reply')
+  expect(within(first).getByRole('link', { name: 'Zip Jacket' })).toHaveAttribute('href', '/projects/2')
+  expect(second).toHaveTextContent('Replied')
+  expect(second).toHaveTextContent('AN4')
+  expect(section).not.toHaveTextContent('Care label?')
 })

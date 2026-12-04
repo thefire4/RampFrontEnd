@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { AuthContext } from '../auth/authContext.js'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
@@ -10,6 +10,10 @@ import {
   approvalsText, hasSourcing, isLate, localToday, SOURCING_FIELDS, statusInfo,
 } from '../components/sourcing.js'
 import TaskList from '../components/TaskList.jsx'
+import FollowUpsPanel, { FollowUpItem } from '../components/FollowUpsPanel.jsx'
+import {
+  contactLabel, contactSuggestions, followUpsForTask, isReplied, lineLabel, linksTasks, useCustomers, useFollowUps,
+} from '../components/followUps.js'
 import { isOpenTask, useProjectTasks } from '../components/tasks.js'
 import VendorContact from '../components/VendorContact.jsx'
 import { useVendors, vendorOptions, vendorsById } from '../components/vendors.js'
@@ -889,12 +893,19 @@ function Tabs({ tabs, active, onChange }) {
 function ProjectView({ projectId }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
-  const [tab, setTab] = useState('bom')
+  // RAMP-172: arriving from the Tasks & follow-ups page with "log a follow-up for this task"
+  const location = useLocation()
+  const [followUpFor, setFollowUpFor] = useState(location.state?.followUpForTask ?? null)
+  const [tab, setTab] = useState(followUpFor ? 'follow-ups' : 'bom')
   // Bumped after an upload so the project reloads with the new file's details and BOM lines
   const [reloads, setReloads] = useState(0)
   // RAMP-139: tasks reload after a BOM line is saved, since the backend opens and closes them
   const [taskReloads, setTaskReloads] = useState(0)
   const taskState = useProjectTasks(projectId, reloads + taskReloads)
+  // RAMP-172: the project's follow-ups, and a draft when "Log follow-up" is pressed on a task
+  const followUps = useFollowUps(projectId)
+  const customers = useCustomers()
+  const [followUpDraft, setFollowUpDraft] = useState(null)
   // RAMP-145: BOM lines only carry vendor_id, so load the vendor list once to show contacts
   const vendorList = useVendors()
   const vendorInfo = {
@@ -1008,7 +1019,36 @@ function ProjectView({ projectId }) {
     { id: 'files', label: `Files (${files.length})` },
     // Only when the server has tasks (RAMP-138)
     ...(taskState.available ? [{ id: 'tasks', label: `Tasks (${taskState.tasks.filter(isOpenTask).length} open)` }] : []),
+    // Only when the server has follow-ups (RAMP-171)
+    ...(followUps.available ? [{ id: 'follow-ups', label: `Follow-ups (${followUps.followUps.filter((f) => !isReplied(f)).length} waiting)` }] : []),
   ]
+
+  // A task's "Log follow-up": ask the line's vendor contact (or its supplier) for what's missing.
+  // task_id links it to the task once the API supports it (see createFollowUp).
+  function draftFor(task) {
+    const colorway = colorways.find((c) => c.materials.some((m) => m.id === task.bom_line_id))
+    const material = colorway?.materials.find((m) => m.id === task.bom_line_id)
+    const vendor = material && vendorInfo.byId.get(material.vendor_id)
+    const askedTo = vendor ? contactLabel(vendor) : (material?.supplier?.trim() || '')
+    const missing = material ? missingFields(material) : []
+    const what = missing.length ? `Can you send the ${missing.join(', ')}?` : ''
+    const line = lineLabel({ name: material?.name || 'BOM line', colorway: colorway?.name })
+    return { asked_to: askedTo, question: `${line}: ${what}`.trim(), task_id: task.id }
+  }
+
+  function logFollowUp(task) {
+    setFollowUpDraft(draftFor(task))
+    setTab('follow-ups')
+  }
+
+  // The draft asked for by the Tasks & follow-ups page, once that task has loaded
+  const pendingTask = followUpFor && taskState.tasks.find((t) => t.id === followUpFor)
+  const draft = followUpDraft ?? (pendingTask ? draftFor(pendingTask) : null)
+
+  // Each task's follow-ups, once follow-ups are linked to tasks
+  const followUpsByTask = linksTasks(followUps.followUps)
+    ? new Map(taskState.tasks.map((t) => [t.id, followUpsForTask(followUps.followUps, t.id)]))
+    : undefined
 
   return (
     <>
@@ -1041,6 +1081,26 @@ function ProjectView({ projectId }) {
             error={taskState.error}
             lines={new Map(colorways.flatMap((c) => c.materials.map((m) => [m.id, { name: m.name, material: m.material, colorway: c.name }])))}
             onTaskSaved={(saved) => taskState.setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))}
+            onLogFollowUp={followUps.available ? logFollowUp : undefined}
+            followUpsByTask={followUpsByTask}
+            renderFollowUps={(task, list) => (
+              <ul className="follow-up-list" aria-label={`Follow-ups for task ${task.id}`}>
+                {list.map((f) => <FollowUpItem key={f.id} followUp={f} onSaved={followUps.replace} onUpdateBom={() => setTab('bom')} />)}
+              </ul>
+            )}
+          />
+        )}
+        {tab === 'follow-ups' && followUps.available && (
+          <FollowUpsPanel
+            projectId={project.id ?? projectId}
+            followUps={followUps.followUps}
+            error={followUps.error}
+            suggestions={contactSuggestions(vendorInfo.list, customers)}
+            draft={draft}
+            onDraftDone={() => { setFollowUpDraft(null); setFollowUpFor(null) }}
+            onAdded={followUps.add}
+            onSaved={followUps.replace}
+            onUpdateBom={() => setTab('bom')}
           />
         )}
       </div>

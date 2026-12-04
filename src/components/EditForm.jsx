@@ -134,7 +134,9 @@ export default function EditForm({
       return
     }
 
-    if (Object.keys(changes).length === 0) {
+    // Editing with nothing changed just closes; an "add new" form always saves, even if it was
+    // prefilled and left as is (RAMP-172: a follow-up logged from a task)
+    if (Object.keys(changes).length === 0 && !creating) {
       onCancel()
       return
     }

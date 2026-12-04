@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { useCurrentUser } from '../auth/authContext.js'
 import { fieldLabel } from '../pages/bomFields.js'
+import { isReminderDue } from './followUps.js'
 import {
   isOpenTask, isOverdue, ownerOptions, sortTasks, statusLabel, TASK_STATUSES, todayISO, useOwnerChoices,
 } from './tasks.js'
@@ -25,7 +26,11 @@ function isUsableDate(value) {
   return year >= 2000 && year <= 2100 && !Number.isNaN(new Date(value).getTime())
 }
 
-function TaskRow({ task, line, projectId, projectName, owners, currentUser, today, onSaved }) {
+function TaskRow({ task, line, projectId, projectName, owners, currentUser, today, onSaved, onLogFollowUp, followUps, renderFollowUps, columns }) {
+  // RAMP-172: this task's follow-ups, shown under it when opened
+  const [showFollowUps, setShowFollowUps] = useState(false)
+  const waiting = (followUps ?? []).filter((f) => !(typeof f.reply === 'string' && f.reply.trim())).length
+  const due = (followUps ?? []).filter((f) => isReminderDue(f)).length
   // Across projects each task links to its own project
   const pid = task.project_id ?? projectId
   const [saving, setSaving] = useState(false)
@@ -69,6 +74,7 @@ function TaskRow({ task, line, projectId, projectName, owners, currentUser, toda
   const rowClass = [task.status === 'done' ? 'task-done' : '', overdue ? 'task-overdue' : ''].filter(Boolean).join(' ')
 
   return (
+    <>
     <tr className={rowClass || undefined}>
       {projectName !== undefined && (
         <td><Link to={`/projects/${pid}`}>{projectName}</Link></td>
@@ -116,12 +122,50 @@ function TaskRow({ task, line, projectId, projectName, owners, currentUser, toda
         {overdue && <div><span className="badge badge-missing">Overdue</span></div>}
         {error && <div className="field-error" role="alert">{error}</div>}
       </td>
+      {(onLogFollowUp || followUps) && (
+        <td className="actions task-actions">
+          {followUps && followUps.length > 0 && (
+            <button
+              type="button"
+              className="secondary-button small-button"
+              aria-expanded={showFollowUps}
+              onClick={() => setShowFollowUps(!showFollowUps)}
+              aria-label={`Follow-ups for ${label}: ${followUps.length}${waiting ? `, ${waiting} waiting for a reply` : ''}${due ? `, ${due} reminder due` : ''}`}
+            >
+              Follow-ups · {followUps.length}
+              {due > 0
+                ? <span className="task-due"> (reminder due)</span>
+                : waiting > 0 && <span className="task-waiting"> ({waiting} waiting)</span>}
+            </button>
+          )}
+          {onLogFollowUp && isOpenTask(task) && (
+            // RAMP-172: ask someone for this line's missing info and keep a record of it
+            <button
+              type="button"
+              className="secondary-button small-button"
+              onClick={() => onLogFollowUp(task, line)}
+              aria-label={`Log follow-up for ${label}`}
+            >
+              Log follow-up
+            </button>
+          )}
+        </td>
+      )}
     </tr>
+    {showFollowUps && followUps?.length > 0 && (
+      <tr className="task-follow-ups-row">
+        <td colSpan={columns}>{renderFollowUps(task, followUps)}</td>
+      </tr>
+    )}
+    </>
   )
 }
 
 // projectNames (Map of project id -> name): show a Project column, for tasks from several projects
-export default function TaskList({ projectId, tasks, lines, error, onTaskSaved, projectNames, intro }) {
+// onLogFollowUp(task, line): adds a "Log follow-up" button to each open task (RAMP-172)
+// followUpsByTask (Map of task id -> follow-ups) + renderFollowUps(task, list): each task's history under it
+export default function TaskList({ projectId, tasks, lines, error, onTaskSaved, projectNames, intro, onLogFollowUp, followUpsByTask, renderFollowUps }) {
+  const columns = (projectNames ? 1 : 0) + 5 + (onLogFollowUp || followUpsByTask ? 1 : 0)
   const { user, isAdmin } = useCurrentUser()
   const owners = useOwnerChoices(user, isAdmin)
   const [filter, setFilter] = useState('all')
@@ -171,6 +215,7 @@ export default function TaskList({ projectId, tasks, lines, error, onTaskSaved, 
                 <th scope="col">Owner</th>
                 <th scope="col">Status</th>
                 <th scope="col">Due date</th>
+                {(onLogFollowUp || followUpsByTask) && <th scope="col"><span className="visually-hidden">Actions</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -185,6 +230,10 @@ export default function TaskList({ projectId, tasks, lines, error, onTaskSaved, 
                   currentUser={user}
                   today={today}
                   onSaved={onTaskSaved}
+                  onLogFollowUp={onLogFollowUp}
+                  followUps={followUpsByTask ? (followUpsByTask.get(task.id) ?? []) : undefined}
+                  renderFollowUps={renderFollowUps}
+                  columns={columns}
                 />
               ))}
             </tbody>

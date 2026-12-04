@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../api.js'
 import EditForm from '../components/EditForm.jsx'
 import VendorContact from '../components/VendorContact.jsx'
+import VendorFollowUps from '../components/VendorFollowUps.jsx'
 import { missingContactFields, VENDOR_FIELDS } from '../components/vendors.js'
 
 // RAMP-145 / RAMP-143: one vendor's contact details and every BOM line linked to it.
@@ -106,6 +107,9 @@ function VendorView({ vendorId }) {
           </>
         )}
       </section>
+
+      {/* RAMP-172: follow-ups sent to this vendor's contact */}
+      <VendorFollowUps vendor={vendor} />
 
       <section className="panel panel-flush" aria-label={`BOM lines for ${vendor.name}`}>
         <h2 className="panel-pad panel-title">
