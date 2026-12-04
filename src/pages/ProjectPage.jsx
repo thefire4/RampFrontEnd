@@ -11,6 +11,9 @@ import {
 } from '../components/sourcing.js'
 import TaskList from '../components/TaskList.jsx'
 import { BOM_STATUSES, hasStatus, STATUS_FIELD_NAMES, STATUS_FIELDS, statusOf } from '../components/bomStatus.js'
+import {
+  CATEGORIES, CATEGORY_FIELD, categoryCounts, categoryOf, groupByKnownCategory, hasCategories, UNCATEGORIZED,
+} from '../components/categories.js'
 import { isOpenTask, useProjectTasks } from '../components/tasks.js'
 import VendorContact from '../components/VendorContact.jsx'
 import { useVendors, vendorOptions, vendorsById } from '../components/vendors.js'
@@ -669,7 +672,12 @@ function bomFieldsWithVendor(vendors) {
   return [...BOM_FIELDS.slice(0, at), vendorField, ...BOM_FIELDS.slice(at)]
 }
 
-function BomEditRow({ m, vendors, sourcing, status, columns, onCancel, onSaved }) {
+function withCategoryField(fields) {
+  const at = fields.findIndex((f) => f.name === 'name') + 1
+  return [...fields.slice(0, at), CATEGORY_FIELD, ...fields.slice(at)]
+}
+
+function BomEditRow({ m, vendors, sourcing, status, categories, columns, onCancel, onSaved }) {
   async function save(changes) {
     const data = await api(`/materials/${encodeURIComponent(m.id)}`, { method: 'PATCH', body: changes })
     const saved = data.material ?? { ...m, ...changes }
@@ -689,7 +697,7 @@ function BomEditRow({ m, vendors, sourcing, status, columns, onCancel, onSaved }
           label={`Edit ${m.name || 'line'}`}
           idPrefix={`edit-${m.id}`}
           fields={[
-            ...bomFieldsWithVendor(vendors),
+            ...(categories ? withCategoryField(bomFieldsWithVendor(vendors)) : bomFieldsWithVendor(vendors)),
             ...(sourcing ? SOURCING_FIELDS : []),
             ...(status ? STATUS_FIELDS : []),
           ]}
@@ -707,11 +715,29 @@ function BomEditRow({ m, vendors, sourcing, status, columns, onCancel, onSaved }
   )
 }
 
+function CategoryFilter({ counts, total, value, onChange }) {
+  const options = [
+    ['', `All (${total})`],
+    ...CATEGORIES.map((c) => [c, `${c} (${counts[c] ?? 0})`]),
+    ...(counts[UNCATEGORIZED] ? [[UNCATEGORIZED, `${UNCATEGORIZED} (${counts[UNCATEGORIZED]})`]] : []),
+  ]
+  return (
+    <div className="segmented category-filter" role="group" aria-label="Filter by category">
+      {options.map(([key, label]) => (
+        <button key={key || 'all'} type="button" aria-pressed={value === key} onClick={() => onChange(key)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 function BomTab({ colorways, vendors, onMaterialSaved }) {
   const [selectedId, setSelectedId] = useState(colorways[0]?.id)
   const [openOnly, setOpenOnly] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [statusFilter, setStatusFilter] = useState('')
+  const [categoryFilter, setCategoryFilter] = useState('')
 
   if (colorways.length === 0) return <p className="muted">No BOM lines yet.</p>
 
@@ -722,10 +748,14 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
   const statusName = (m) => statusOf(m, missingFields(m).length > 0).value
   const statusCounts = {}
   if (status) for (const m of lines) statusCounts[statusName(m)] = (statusCounts[statusName(m)] ?? 0) + 1
+  const categories = hasCategories(colorways)
   const visible = lines.filter((m) =>
-    (!openOnly || missingFields(m).length > 0) && (!status || !statusFilter || statusName(m) === statusFilter)
+    (!openOnly || missingFields(m).length > 0)
+    && (!status || !statusFilter || statusName(m) === statusFilter)
+    && (!categories || !categoryFilter || categoryOf(m) === categoryFilter)
   )
-  const groups = groupByCategory(visible)
+  const groups = categories ? groupByKnownCategory(visible) : groupByCategory(visible)
+  const filterName = [categories && categoryFilter, status && statusFilter].filter(Boolean).join(' ')
   // RAMP-142: sourcing columns once the server sends sourcing details (RAMP-141)
   const sourcing = hasSourcing(colorways)
   const today = localToday()
@@ -759,6 +789,15 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
         </div>
       </div>
 
+      {categories && (
+        <CategoryFilter
+          counts={categoryCounts(lines)}
+          total={lines.length}
+          value={categoryFilter}
+          onChange={(key) => { setCategoryFilter(key); setEditingId(null) }}
+        />
+      )}
+
       <StatCards lines={lines} />
       <NeedsAttention
         lines={lines}
@@ -773,8 +812,8 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
       <section className="panel panel-flush" aria-label={`BOM lines for ${selected.name}`}>
         {visible.length === 0 ? (
           <p className="muted panel-pad">
-            {status && statusFilter && lines.length > 0
-              ? `No ${statusFilter} lines for ${selected.name}${openOnly ? ' with missing info' : ''}.`
+            {filterName && lines.length > 0
+              ? `No ${filterName} lines for ${selected.name}${openOnly ? ' with missing info' : ''}.`
               : openOnly ? `Every line for ${selected.name} is complete.` : `No BOM lines for ${selected.name} yet.`}
           </p>
         ) : (
@@ -817,6 +856,7 @@ function BomTab({ colorways, vendors, onMaterialSaved }) {
                         vendors={vendors}
                         sourcing={sourcing}
                         status={status}
+                        categories={categories}
                         columns={columns}
                         onCancel={() => setEditingId(null)}
                         onSaved={(updated) => {
