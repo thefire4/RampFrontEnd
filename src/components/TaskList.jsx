@@ -25,7 +25,9 @@ function isUsableDate(value) {
   return year >= 2000 && year <= 2100 && !Number.isNaN(new Date(value).getTime())
 }
 
-function TaskRow({ task, line, projectId, owners, currentUser, today, onSaved }) {
+function TaskRow({ task, line, projectId, projectName, owners, currentUser, today, onSaved }) {
+  // Across projects each task links to its own project
+  const pid = task.project_id ?? projectId
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   // The due date being typed; saved when the field is left, not on every keystroke
@@ -68,8 +70,11 @@ function TaskRow({ task, line, projectId, owners, currentUser, today, onSaved })
 
   return (
     <tr className={rowClass || undefined}>
+      {projectName !== undefined && (
+        <td><Link to={`/projects/${pid}`}>{projectName}</Link></td>
+      )}
       <td>
-        <Link className="row-title" to={`/projects/${projectId}/parts/${task.bom_line_id}`}>{title}</Link>
+        <Link className="row-title" to={`/projects/${pid}/parts/${task.bom_line_id}`}>{title}</Link>
         {line?.colorway && <div className="row-subtitle">{line.colorway}</div>}
       </td>
       <td className="wrap-cell">
@@ -115,7 +120,8 @@ function TaskRow({ task, line, projectId, owners, currentUser, today, onSaved })
   )
 }
 
-export default function TaskList({ projectId, tasks, lines, error, onTaskSaved }) {
+// projectNames (Map of project id -> name): show a Project column, for tasks from several projects
+export default function TaskList({ projectId, tasks, lines, error, onTaskSaved, projectNames, intro }) {
   const { user, isAdmin } = useCurrentUser()
   const owners = useOwnerChoices(user, isAdmin)
   const [filter, setFilter] = useState('all')
@@ -137,7 +143,7 @@ export default function TaskList({ projectId, tasks, lines, error, onTaskSaved }
     <section className="panel panel-flush" aria-label="Tasks">
       <div className="panel-pad task-toolbar">
         <p className="muted">
-          One task per BOM line that&apos;s missing info. A task closes by itself once its line is filled in.
+          {intro ?? <>One task per BOM line that&apos;s missing info. A task closes by itself once its line is filled in.</>}
           {' '}{openCount} open.
         </p>
         <div className="segmented" role="group" aria-label="Filter tasks by status">
@@ -159,6 +165,7 @@ export default function TaskList({ projectId, tasks, lines, error, onTaskSaved }
           <table className="data-table task-table">
             <thead>
               <tr>
+                {projectNames && <th scope="col">Project</th>}
                 <th scope="col">BOM line</th>
                 <th scope="col">What&apos;s missing</th>
                 <th scope="col">Owner</th>
@@ -173,6 +180,7 @@ export default function TaskList({ projectId, tasks, lines, error, onTaskSaved }
                   task={task}
                   line={lines.get(task.bom_line_id)}
                   projectId={projectId}
+                  projectName={projectNames ? (projectNames.get(task.project_id) ?? '') : undefined}
                   owners={owners}
                   currentUser={user}
                   today={today}

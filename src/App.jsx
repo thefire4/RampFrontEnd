@@ -6,7 +6,10 @@ import ProjectsList from './pages/ProjectsList.jsx'
 import ProjectPage from './pages/ProjectPage.jsx'
 import ChangePassword from './pages/ChangePassword.jsx'
 import Users from './pages/Users.jsx'
-import Placeholder from './pages/Placeholder.jsx'
+import AllTasks from './pages/AllTasks.jsx'
+import NotFound from './pages/NotFound.jsx'
+import PlannedPage from './pages/PlannedPage.jsx'
+import RecentActivity from './pages/RecentActivity.jsx'
 import MissingItems from './pages/MissingItems.jsx'
 import PartDetail from './pages/PartDetail.jsx'
 import ActivityLog from './pages/ActivityLog.jsx'
@@ -33,10 +36,10 @@ export default function App() {
           <Route path="/projects/:projectId/parts/:partId" element={<PartDetail />} />
           <Route path="/vendors" element={<Vendors />} />
           <Route path="/vendors/:vendorId" element={<VendorDetail />} />
-          <Route path="/tasks" element={<Placeholder title="Tasks & follow-ups" />} />
-          <Route path="/shipments" element={<Placeholder title="Shipments" />} />
-          <Route path="/inventory" element={<Placeholder title="Inventory" />} />
-          <Route path="/activity" element={<Placeholder title="Activity log" />} />
+          <Route path="/tasks" element={<AllTasks />} />
+          <Route path="/shipments" element={<PlannedPage section="shipments" />} />
+          <Route path="/inventory" element={<PlannedPage section="inventory" />} />
+          <Route path="/activity" element={<RecentActivity />} />
           <Route path="/account/password" element={<ChangePassword />} />
 
           {/* Admin-only pages */}
@@ -44,7 +47,7 @@ export default function App() {
             <Route path="/users" element={<Users />} />
           </Route>
 
-          <Route path="*" element={<Placeholder title="Page not found" />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
     </Routes>
